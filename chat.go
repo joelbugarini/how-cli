@@ -8,7 +8,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -524,10 +523,12 @@ type geminiGenResp struct {
 	} `json:"error"`
 }
 
-func geminiGenerateURL(model, apiKey string) string {
+// geminiGenerateURL returns the generateContent endpoint. The API key is sent in the
+// x-goog-api-key header instead of the query string, so it never shows up in
+// transport errors (which include the request URL) printed to the terminal.
+func geminiGenerateURL(model string) string {
 	m := strings.TrimPrefix(model, "models/")
-	return fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
-		m, url.QueryEscape(apiKey))
+	return fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", m)
 }
 
 func runGemini(apiKey, model, query string) error {
@@ -547,12 +548,13 @@ func runGemini(apiKey, model, query string) error {
 	if err != nil {
 		return err
 	}
-	u := geminiGenerateURL(model, apiKey)
+	u := geminiGenerateURL(model)
 	req, err := http.NewRequest(http.MethodPost, u, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", apiKey)
 	t0 := time.Now()
 	stopSpinner := startProcessingSpinner(t0)
 	finished := false
